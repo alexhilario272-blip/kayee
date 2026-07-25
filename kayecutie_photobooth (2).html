@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KayeCutie 💖</title>
+    <style>
+        :root {
+            --bg-color: #ffe6f0;
+            --card-bg: #ffffff;
+            --accent-pink: #ffb3c6;
+            --dark-pink: #ff4d6d;
+            --text-color: #590d22;
+        }
+
+        body {
+            font-family: 'Comic Sans MS', 'Chalkboard SE', 'Segoe UI', cursive, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+        }
+
+        .container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 30px;
+            justify-content: center;
+            align-items: flex-start;
+            max-width: 900px;
+        }
+
+        .booth-card {
+            background: var(--card-bg);
+            padding: 20px;
+            border-radius: 24px;
+            box-shadow: 0 10px 25px rgba(255, 77, 109, 0.15);
+            border: 4px solid var(--accent-pink);
+            text-align: center;
+            position: relative;
+        }
+
+        h1 {
+            margin-top: 0;
+            color: var(--dark-pink);
+            font-size: 1.8rem;
+        }
+
+        .camera-container {
+            position: relative;
+            width: 320px;
+            height: 240px;
+            border-radius: 16px;
+            overflow: hidden;
+            border: 3px solid var(--accent-pink);
+            background: #000;
+        }
+
+        video {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transform: scaleX(-1); /* Mirror view for easy posing */
+        }
+
+        .overlay-countdown {
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 5rem;
+            color: white;
+            background: rgba(0,0,0,0.3);
+            font-weight: bold;
+            display: none;
+            text-shadow: 0 0 10px var(--dark-pink);
+        }
+
+        button {
+            background-color: var(--dark-pink);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            font-size: 1.1rem;
+            font-weight: bold;
+            border-radius: 50px;
+            cursor: pointer;
+            margin-top: 15px;
+            box-shadow: 0 4px 10px rgba(255, 77, 109, 0.3);
+            transition: transform 0.1s ease, background-color 0.2s;
+        }
+
+        button:hover {
+            transform: scale(1.05);
+            background-color: #c9184a;
+        }
+
+        button:disabled {
+            background-color: #cccccc;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        /* Photobooth Strip Preview */
+        .strip-preview-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .photo-strip {
+            width: 200px;
+            background: #ffffff;
+            padding: 15px 15px 25px 15px;
+            border-radius: 12px;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.1);
+            border: 1px solid #eee;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            text-align: center;
+        }
+
+        .photo-strip canvas {
+            width: 100%;
+            border-radius: 6px;
+        }
+
+        .strip-title {
+            font-size: 1.1rem;
+            color: var(--dark-pink);
+            font-weight: bold;
+            margin-top: 10px;
+        }
+
+        .strip-date {
+            font-size: 0.75rem;
+            color: #888;
+        }
+
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <!-- Camera Section -->
+    <div class="booth-card">
+        <h1>💕CUTE PICS MO DITO PLEASE💕</h1>
+        <div class="camera-container">
+            <video id="webcam" autoplay playsinline></video>
+            <div id="countdown" class="overlay-countdown">3</div>
+        </div>
+        <button id="start-btn" onclick="startPhotoSession()">CLICK MO PO ITO HIHI! ✨</button>
+    </div>
+
+    <!-- Generated Strip Section -->
+    <div class="booth-card strip-preview-container">
+        <h1>PAKI LAGAY CUTE PICS MO DITO HIHI 📸</h1>
+        <div class="photo-strip" id="photo-strip">
+            <canvas id="canvas1" width="320" height="240"></canvas>
+            <canvas id="canvas2" width="320" height="240"></canvas>
+            <canvas id="canvas3" width="320" height="240"></canvas>
+            <div class="strip-title"> YEHEYY!!💖</div>
+            <div class="strip-date" id="strip-date">00/00/0000</div>
+        </div>
+        <button id="download-btn" onclick="downloadStrip()" class="hidden">Download Cute pics 💌</button>
+    </div>
+</div>
+
+<!-- Hidden canvas used for generating download image -->
+<canvas id="finalCanvas" class="hidden"></canvas>
+
+<script>
+    const video = document.getElementById('webcam');
+    const countdownEl = document.getElementById('countdown');
+    const startBtn = document.getElementById('start-btn');
+    const downloadBtn = document.getElementById('download-btn');
+    const dateEl = document.getElementById('strip-date');
+
+    // Set today's date on the photo strip
+    const today = new Date();
+    dateEl.innerText = today.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+
+    // Request camera permission
+    navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 }, audio: false })
+        .then(stream => { video.srcObject = stream; })
+        .catch(err => { alert("Please allow camera access to use the photobooth!"); });
+
+    // Take photos sequence
+    async function startPhotoSession() {
+        startBtn.disabled = true;
+        downloadBtn.classList.add('hidden');
+
+        const canvases = [
+            document.getElementById('canvas1'),
+            document.getElementById('canvas2'),
+            document.getElementById('canvas3')
+        ];
+
+        for (let i = 0; i < canvases.length; i++) {
+            await runCountdown(3);
+            capturePhoto(canvases[i]);
+        }
+
+        startBtn.disabled = false;
+        downloadBtn.classList.remove('hidden');
+    }
+
+    function runCountdown(seconds) {
+        return new Promise(resolve => {
+            countdownEl.style.display = 'flex';
+            let count = seconds;
+            countdownEl.innerText = count;
+
+            const timer = setInterval(() => {
+                count--;
+                if (count > 0) {
+                    countdownEl.innerText = count;
+                } else {
+                    clearInterval(timer);
+                    countdownEl.style.display = 'none';
+                    resolve();
+                }
+            }, 1000);
+        });
+    }
+
+    function capturePhoto(canvas) {
+        const ctx = canvas.getContext('2d');
+        // Mirror canvas to match video display
+        ctx.translate(canvas.width, 0);
+        ctx.scale(-1, 1);
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        // Reset transformation matrix
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+    }
+
+    // Stitch the strip into a single downloadable image file
+    function downloadStrip() {
+        const finalCanvas = document.getElementById('finalCanvas');
+        const ctx = finalCanvas.getContext('2d');
+        
+        const width = 360;
+        const height = 900;
+        finalCanvas.width = width;
+        finalCanvas.height = height;
+
+        // Background
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, width, height);
+
+        // Draw photos onto final strip
+        const c1 = document.getElementById('canvas1');
+        const c2 = document.getElementById('canvas2');
+        const c3 = document.getElementById('canvas3');
+
+        ctx.drawImage(c1, 20, 20, 320, 240);
+        ctx.drawImage(c2, 20, 280, 320, 240);
+        ctx.drawImage(c3, 20, 540, 320, 240);
+
+        // Draw text
+        ctx.fillStyle = '#ff4d6d';
+        ctx.font = 'bold 28px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('CHARAN!!💖', width / 2, 820);
+
+        ctx.fillStyle = '#888888';
+        ctx.font = '18px sans-serif';
+        ctx.fillText(dateEl.innerText, width / 2, 855);
+
+        // Trigger Download
+        const link = document.createElement('a');
+        link.download = 'couple-photobooth-strip.png';
+        link.href = finalCanvas.toDataURL('image/png');
+        link.click();
+    }
+</script>
+
+</body>
+</html>
